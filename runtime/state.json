@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "runtime_version": "3.0-beta",
-  "source_digest": "afe81dc0b8e0d5887f212e7317c2c18553f4ebc1c65151587e8b0c19d7646549",
+  "source_digest": "529aa32f92427c4a2939e68e2e1eb78c8b3063e367c0fe73567ce9d238edfd49",
   "sources": {
     "config": {
       "path": "runtime/config.json",
@@ -21,7 +21,7 @@
     },
     "control": {
       "path": "03_Расписание/Контроль_TP_v4.json",
-      "sha256": "efc3066675412c5d81606ec89e3381a76d8b5d430fa7a7fe1f78ffc968d88a53"
+      "sha256": "b4545bae75044eb82d56c8cae9f14f6a8ea7dbf07e086b07b7f6cca99644c6b1"
     },
     "skills": {
       "path": "curriculum/skills.json",
