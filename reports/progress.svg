@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="nu-chart-title nu-chart-desc" viewBox="0 0 1100 262" width="1100" height="262">
+<title id="nu-chart-title">Подтверждённые результаты обучения</title>
+<desc id="nu-chart-desc">Отдельные принятые оценки T и P по критериям навыка. Шкала от 0 до 4, пропуск означает отсутствие оценки. Это не процент знаний.</desc>
+<rect width="1100" height="262" fill="#ffffff"/>
+<g font-family="system-ui,sans-serif" fill="#172033">
+<text x="24" y="36" font-size="23">Подтверждённые результаты</text>
+<text x="24" y="64" font-size="14">T — понимание и объяснение · P — применение и выполнение</text>
+<text x="24" y="88" font-size="14">Уровни 0–4 по критериям навыка; сравнивать разные цели по сумме нельзя.</text>
+<text x="24" y="146" font-size="18">Пока нет навыков и оценок. Начните с цели и диагностики.</text>
+</g>
+</svg>

@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "runtime_version": "3.0-beta",
+  "source_digest": "afe81dc0b8e0d5887f212e7317c2c18553f4ebc1c65151587e8b0c19d7646549",
+  "sources": {
+    "config": {
+      "path": "runtime/config.json",
+      "sha256": "86de224cbb3bb13244f54e41b42a2f047547af80cea41fa27e3aa5289fabf600",
+      "subjects": 0
+    },
+    "history": {
+      "path": "03_Расписание/Хронология_сессий.jsonl",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0,
+      "events": 0
+    },
+    "awards": {
+      "path": "03_Расписание/События_TP_v4.json",
+      "sha256": "1a46c0402c164e450fc729a327a7f36d64cf4e4425fc9fd7063a788623706f19",
+      "count": 0
+    },
+    "control": {
+      "path": "03_Расписание/Контроль_TP_v4.json",
+      "sha256": "efc3066675412c5d81606ec89e3381a76d8b5d430fa7a7fe1f78ffc968d88a53"
+    },
+    "skills": {
+      "path": "curriculum/skills.json",
+      "sha256": "589e34d92968f63ef2a7e337c54a0cee3b72b29501b3355a74d3dd101af0cf7b",
+      "count": 0
+    },
+    "runtime_code": {
+      "version": "3.0-beta",
+      "modules": [
+        {
+          "path": "scripts/nu_runtime.py",
+          "sha256": "9d2303b3f5e226a0c3bfba1032c37978a94419a616cf9239f6d40338d84f0de4"
+        },
+        {
+          "path": "scripts/nu_questions.py",
+          "sha256": "b43f1110a0862801227e2eb5f1712012f1cf0bafe63cdca225bf3af6fb4b33f4"
+        },
+        {
+          "path": "scripts/nu_learning.py",
+          "sha256": "98167b66e8463bdf42e263f47139de3fd88c4b935ce18c2027bee846022af2c8"
+        }
+      ]
+    },
+    "notes": {
+      "path": "05_Конспекты/",
+      "file_count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "inbox": {
+      "path": "runtime/inbox/",
+      "request_count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "receipts": {
+      "path": "runtime/receipts/",
+      "receipt_count": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    }
+  },
+  "freshness": {
+    "history": "current_for_recorded_history",
+    "last_seq": 0,
+    "inbox": "settled",
+    "pending_count": 0,
+    "rejected_count": 0
+  },
+  "current_session": null,
+  "subjects": {},
+  "pending_requests": [],
+  "pending_requests_meta": {
+    "total_count": 0,
+    "shown_count": 0,
+    "has_more": false,
+    "audit_path": "runtime/receipts/",
+    "selection": "last request IDs in lexicographic order, not time order"
+  },
+  "rejected_requests": [],
+  "rejected_requests_meta": {
+    "total_count": 0,
+    "shown_count": 0,
+    "has_more": false,
+    "audit_path": "runtime/receipts/",
+    "selection": "last request IDs in lexicographic order, not time order"
+  },
+  "pending_evidence": [],
+  "pending_evidence_meta": {
+    "total_count": 0,
+    "has_more": false,
+    "source_paths": [
+      "runtime/progress.json",
+      "03_Расписание/Контроль_TP_v4.json"
+    ]
+  },
+  "notes_index_path": "runtime/notes-index.json",
+  "progress_policy": "No automatic grading. Curator-accepted evidence is validated and rendered.",
+  "learning": {
+    "review_path": "runtime/review.json",
+    "progress_path": "runtime/progress.json",
+    "graph_path": "reports/progress.svg",
+    "report_path": "reports/progress.html",
+    "review_counts": {
+      "skills": 0,
+      "scheduled": 0,
+      "archived": 0,
+      "due": null
+    }
+  },
+  "questions": {
+    "count": 0,
+    "empty_registry_means_no_gaps": false,
+    "record_path_pattern": "runtime/questions/<id>.json",
+    "index_path_pattern": "runtime/question-index/<subject>.json"
+  }
+}

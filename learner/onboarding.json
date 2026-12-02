@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "stage": "repository",
+  "completed_steps": [],
+  "repository_url": null,
+  "access": {
+    "read_verified": false,
+    "write_verified": false,
+    "actions_verified": false
+  },
+  "next_step": "Создать личную копию на GitHub и продолжить с системным помощником.",
+  "blocker": null,
+  "updated_at": null
+}

@@ -1,0 +1,59 @@
+name: NeuroUniversity runtime
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "runtime/inbox/**"
+      - "runtime/config.json"
+      - "runtime/schema*.json"
+      - "scripts/nu_*.py"
+      - "tests/test_nu_*.py"
+      - ".github/workflows/nu-runtime.yml"
+      - ".gitignore"
+      - "AGENTS.md"
+      - "README.md"
+      - "core/**"
+      - "roles/**"
+      - "docs/**"
+      - "templates/**"
+      - "learner/**"
+      - "curriculum/**"
+      - "00_Управление/**"
+      - "01_Общие_стандарты/**"
+      - "02_Предметы/**"
+      - "03_Расписание/**"
+      - "05_Конспекты/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# The durable queue is runtime/inbox, not Actions runs. A replacement pending
+# run drains every unreceipted request from fresh main; never cancel the writer.
+concurrency:
+  group: nu-runtime-main
+  cancel-in-progress: false
+
+jobs:
+  process:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out current main
+        # actions/checkout v7.0.1, verified against the official release commit:
+        # https://github.com/actions/checkout/commit/3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Test the Python runtime
+        run: python3 -m unittest discover -s tests -p 'test_*.py'
+
+      - name: Process inbox, validate and publish atomically
+        env:
+          NU_GITHUB_TOKEN: ${{ github.token }}
+        # The runner fetches fresh main and repeats tests if this commit changed.
+        # All git writes occur in a disposable checkout; no rebase or force push.
+        run: python3 scripts/nu_actions.py --tested-commit "$(git rev-parse HEAD)"

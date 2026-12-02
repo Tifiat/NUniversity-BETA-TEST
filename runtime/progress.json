@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "learning_version": "beta-learning-1",
+  "meaning": "Curator-accepted goal-specific evidence; not an objective knowledge percentage or whole-subject grade.",
+  "rubric": {
+    "axes": {
+      "T": "Понимание и объяснение",
+      "P": "Применение и выполнение"
+    },
+    "levels": [
+      {
+        "level": 0,
+        "label": "Не подтверждено"
+      },
+      {
+        "level": 1,
+        "label": "С помощью"
+      },
+      {
+        "level": 2,
+        "label": "Самостоятельно в знакомой задаче"
+      },
+      {
+        "level": 3,
+        "label": "Самостоятельный перенос"
+      },
+      {
+        "level": 4,
+        "label": "Подтверждено после паузы"
+      }
+    ]
+  },
+  "display_anchor": {
+    "exists": true,
+    "award_ids": [],
+    "current_award_ids": [],
+    "new_award_ids": []
+  },
+  "skills": {},
+  "pending_assessments": []
+}
