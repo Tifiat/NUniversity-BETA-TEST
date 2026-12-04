@@ -310,7 +310,10 @@ class Registry:
                    and topic_set.intersection(q["topic_refs"])}
         index_path = self.index_path(subject)
         focus = self.records.get(self.focus.get(subject))
-        result = {"focus": self.summary(focus) if focus else None, "counts": self.counts(subject),
+        # Keep the active question's bounded return target visible without
+        # repeating it across the compact queue or selecting a new focus.
+        focus_summary = {**self.summary(focus), "return_to": focus["return_to"]} if focus else None
+        result = {"focus": focus_summary, "counts": self.counts(subject),
                   "topic_refs": topics, "topic_filter_source": topic_filter_source,
                   "index_path": index_path, "empty_registry_means_no_gaps": False,
                   "legacy_context": ({"status": "unreviewed_text", "checkpoint_id": legacy["id"],

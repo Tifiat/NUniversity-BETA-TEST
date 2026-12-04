@@ -77,8 +77,9 @@ class QuestionTests(unittest.TestCase):
         return receipt
 
     def test_unrelated_checkpoints_and_new_session_preserve_questions_and_focus(self):
+        return_to = ("Resume the original synthetic exercise. " + "Synthetic context. " * 64)[:1000]
         self.apply("register", ops=[
-            self.add("q-current", return_to="Resume the original synthetic exercise"),
+            self.add("q-current", return_to=return_to),
             self.add("q-future", category="curriculum", topic_refs=["transactions"]),
             {"op": "defer", "id": "q-future", "expected_version": 1,
              "resume_when": "When the transactions topic is selected"},
@@ -86,6 +87,12 @@ class QuestionTests(unittest.TestCase):
             {"op": "defer", "id": "q-interest", "expected_version": 1},
             {"op": "focus", "id": "q-current", "expected_version": 1},
         ])
+        self.assertEqual(self.context()["focus"]["return_to"], return_to)
+        self.apply("mechanism-shown", ops=[{
+            "op": "explain", "id": "q-current", "expected_version": 1,
+            "state": "shown", "summary": "The current mechanism was explained",
+            "source": "synthetic-teacher-reply",
+        }])
         questions = copy.deepcopy(self.semantic_questions())
         self.apply("unrelated-v1-practice", schema=1)
         self.apply("unrelated-v2-practice", ops=[])
@@ -95,12 +102,21 @@ class QuestionTests(unittest.TestCase):
         self.apply("resumed-other-block")
         self.assertEqual(self.semantic_questions(), questions)
         self.assertEqual(self.context()["focus"]["id"], "q-current")
-        self.assertEqual(self.question("q-current")["version"], 1)  # focus is not a content edit
+        self.assertEqual(self.context()["focus"]["return_to"], return_to)
+        self.assertEqual(self.question("q-current")["version"], 2)  # only explain edited content
+        for collection in ("open", "due", "deferred", "outgoing"):
+            self.assertTrue(all("return_to" not in row for row in self.context()[collection]))
+        self.assertLess(len(nu.canonical(self.runtime.context("Python"))), 24000)
         self.assertEqual(self.context("SQL_и_базы_данных")["counts"]["total"], 0)
 
     def test_explanation_closure_reopen_and_recovery_do_not_claim_mastery(self):
         scores = {path: (self.root / path).read_bytes() for path in (nu.AWARDS, nu.CONTROL)}
-        self.apply("question-added", ops=[self.add("q-life")])
+        return_to = "Resume the original synthetic exercise after this explanation"
+        self.apply("question-added", ops=[
+            self.add("q-life", return_to=return_to),
+            self.add("q-neighbor", category="optional"),
+            {"op": "focus", "id": "q-life", "expected_version": 1},
+        ])
         self.apply("answer-planned", ops=[{
             "op": "explain", "id": "q-life", "expected_version": 1,
             "state": "planned", "summary": "An answer is only planned", "source": "draft-1",
@@ -115,14 +131,23 @@ class QuestionTests(unittest.TestCase):
             "state": "shown", "summary": "An explicit answer was shown", "source": "teacher-reply-1",
         }])
         self.assertEqual(self.question("q-life")["status"], "open")
-        self.apply("question-closed", ops=[{
+        self.assertEqual(self.context()["focus"]["return_to"], return_to)
+        close = self.request("question-closed", ops=[{
             "op": "resolve", "id": "q-life", "expected_version": 3,
             "basis": "explained", "source": "teacher-reply-1",
         }])
+        close["payload"]["next"] = "Perform the next explicit step of the original synthetic exercise"
+        self.queue(close)
+        self.assertEqual(self.runtime.process("question-closed")["status"], "applied")
+        context = self.runtime.context("Python")
         self.assertEqual(self.question("q-life")["version"], 4)
-        self.assertEqual(self.context()["open"], [])
-        self.assertEqual(self.index()["questions"][0]["id"], "q-life")
-        self.assertEqual(self.index()["questions"][0]["status"], "resolved")
+        self.assertIsNone(context["questions"]["focus"])
+        self.assertEqual(context["checkpoint"]["next"], close["payload"]["next"])
+        self.assertEqual([row["id"] for row in context["questions"]["open"]], ["q-neighbor"])
+        self.assertEqual(self.question("q-neighbor")["version"], 1)
+        self.assertEqual(self.question("q-life")["return_to"], return_to)
+        archived = next(row for row in self.index()["questions"] if row["id"] == "q-life")
+        self.assertEqual((archived["status"], archived["return_to"]), ("resolved", return_to))
 
         request = self.request("misunderstanding-returned", ops=[{
             "op": "reopen", "id": "q-life", "expected_version": 4, "source": "learner-reply-2",
