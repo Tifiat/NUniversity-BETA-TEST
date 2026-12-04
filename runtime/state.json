@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "runtime_version": "3.0-beta",
-  "source_digest": "529aa32f92427c4a2939e68e2e1eb78c8b3063e367c0fe73567ce9d238edfd49",
+  "source_digest": "74d49edd18d74fc30ffa10bb95128b6565011d6ef2dbfd919ca6bdb717532b15",
   "sources": {
     "config": {
       "path": "runtime/config.json",
@@ -37,7 +37,7 @@
         },
         {
           "path": "scripts/nu_questions.py",
-          "sha256": "b43f1110a0862801227e2eb5f1712012f1cf0bafe63cdca225bf3af6fb4b33f4"
+          "sha256": "6d2db73cd913cbb9cbe83f08d69ac51ff172ec1d93a57a87e7e4ac682d21c068"
         },
         {
           "path": "scripts/nu_learning.py",
