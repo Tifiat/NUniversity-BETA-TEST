@@ -227,13 +227,14 @@ class Files:
             if os.path.exists(temporary):
                 os.unlink(temporary)
 
-    def entries(self, relative: str) -> list[Path]:
+    def entries(self, relative: str, *, visible_only: bool = False) -> list[Path]:
         path = self.path(relative)
         if not path.exists():
             return []
         if not path.is_dir():
             raise NuError("unsafe_path", "Expected directory.")
-        entries = sorted(path.iterdir(), key=lambda p: p.name)
+        entries = sorted((p for p in path.iterdir() if not visible_only or not p.name.startswith(".")),
+                         key=lambda p: p.name)
         if any(p.is_symlink() for p in entries):
             raise NuError("unsafe_path", "Symlink in input/output directory.")
         return entries
@@ -897,24 +898,44 @@ class Runtime:
                 raise NuError("too_many_note_headings")
         return result
 
+    def note_paths(self) -> list[Path]:
+        folders = ["05_Конспекты"]
+        notes = []
+        while folders:
+            for path in self.files.entries(folders.pop(), visible_only=True):
+                if path.is_dir():
+                    if path.name != "__MACOSX":
+                        folders.append(path.relative_to(self.files.root).as_posix())
+                elif path.suffix.lower() == ".md" and path.is_file():
+                    notes.append(path)
+        return sorted(notes, key=lambda path: path.as_posix())
+
     def note_documents(self) -> tuple[dict[str, bytes], dict]:
         outputs: dict[str, bytes] = {}
         notes = []
-        for path in self.files.entries("05_Конспекты"):
-            if path.suffix.lower() != ".md" or not path.is_file():
-                continue
+        index_names = set()
+        for path in self.note_paths():
             stem = path.stem
             if (not stem or stem.startswith(".") or stem.endswith((" ", "."))
                     or any(c in stem for c in '/\\:<>"|?*') or not stem.isprintable()
                     or stem.upper().split(".")[0] in RESERVED_NAMES):
                 raise NuError("unsafe_note_filename")
-            relative = "05_Конспекты/" + path.name
+            relative = path.relative_to(self.files.root).as_posix()
             raw = self.files.read(relative, MAX_NOTE_BYTES)
             try:
                 text = raw.decode("utf-8-sig")
             except UnicodeError as exc:
                 raise NuError("invalid_note_encoding") from exc
-            index_path = "runtime/notes/" + stem + ".json"
+            # Root notes retain their public index names. A hidden prefix cannot
+            # overlap a root note, and the path hash distinguishes nested names.
+            index_name = stem
+            if path.parent != self.files.root / "05_Конспекты":
+                index_name = ".nested-" + digest(relative.encode("utf-8"))
+            portable_name = unicodedata.normalize("NFC", index_name).casefold()
+            if portable_name in index_names:
+                raise NuError("note_index_collision", relative)
+            index_names.add(portable_name)
+            index_path = "runtime/notes/" + index_name + ".json"
             headings = self.headings(text)
             meta = {"path": relative, "sha256": digest(raw), "bytes": len(raw),
                     "heading_count": len(headings), "index_path": index_path}
@@ -922,7 +943,7 @@ class Runtime:
             outputs[index_path] = document({"schema_version": 1, "runtime_version": VERSION,
                                             "source": meta, "headings": headings})
         index = {"schema_version": 1, "runtime_version": VERSION,
-                 "scope": "05_Конспекты/*.md (top level only)", "notes": notes}
+                 "scope": "05_Конспекты/**/*.md (including root; hidden files/folders and __MACOSX excluded)", "notes": notes}
         outputs["runtime/notes-index.json"] = document(index)
         return outputs, index
 

@@ -368,9 +368,6 @@ class RuntimeTests(unittest.TestCase):
         archive = self.root / "04_Архив"
         archive.mkdir()
         (archive / "Private.md").write_text("# Must not index\n")
-        nested = self.root / "05_Конспекты/archive"
-        nested.mkdir()
-        (nested / "Old.md").write_text("# Nested unsupported scope\n")
         self.runtime.build()
         index = json.loads((self.root / "runtime/notes/Python.json").read_text())
         self.assertEqual([x["title"] for x in index["headings"]], ["Actual", "Setext"])
@@ -378,12 +375,65 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(index["source"]["sha256"], nu.digest(note.read_bytes()))
         self.assertNotIn("Body never copied", json.dumps(index))
         metadata = json.loads((self.root / "runtime/notes-index.json").read_text())
+        self.assertEqual([entry["path"] for entry in metadata["notes"]], ["05_Конспекты/Python.md"])
         self.assertNotIn("headings", metadata["notes"][0])
         note.rename(note.with_name("Renamed.md"))
         self.runtime.build()
         self.assertFalse((self.root / "runtime/notes/Python.json").exists())
         self.assertTrue((self.root / "runtime/notes/Renamed.json").exists())
         self.runtime.check()
+
+    def test_nested_note_indexes_use_full_paths_and_clean_up_after_a_move(self):
+        notes = self.root / "05_Конспекты"
+        for relative in ("Практика/Неделя 1/Python.md", "Теория/Python.MD", ".obsidian/private.md",
+                         "Теория/.other.md", "__MACOSX/metadata.md", "Теория/figure.png"):
+            path = notes / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("# " + relative, encoding="utf-8")
+
+        def indexed():
+            metadata = json.loads((self.root / "runtime/notes-index.json").read_text(encoding="utf-8"))
+            return {item["path"]: item["index_path"] for item in metadata["notes"]}
+
+        self.runtime.build()
+        original = indexed()
+        self.assertEqual(set(original), {"05_Конспекты/Python.md", "05_Конспекты/Практика/Неделя 1/Python.md",
+                                         "05_Конспекты/Теория/Python.MD"})
+        self.assertEqual(len(set(original.values())), 3)
+        self.assertEqual(original["05_Конспекты/Python.md"], "runtime/notes/Python.json")
+        for source_path, index_path in original.items():
+            self.assertEqual(Path(index_path).parent.as_posix(), "runtime/notes")
+            detail = json.loads((self.root / index_path).read_text(encoding="utf-8"))
+            self.assertEqual(detail["source"]["path"], source_path)
+            self.assertEqual(detail["source"]["sha256"], nu.digest((self.root / source_path).read_bytes()))
+            if source_path != "05_Конспекты/Python.md":
+                self.assertEqual(detail["headings"][0]["title"], source_path.removeprefix("05_Конспекты/"))
+        self.runtime.check()
+        moved = "05_Конспекты/Теория/Python.MD"
+        (self.root / moved).rename(notes / "Теория/Новый.md")
+        with self.assertRaisesRegex(nu.NuError, "runtime/notes/|runtime/notes-index"):
+            self.runtime.check()
+        self.runtime.build()
+        remaining = indexed()
+        self.assertFalse((self.root / original.pop(moved)).exists())
+        self.assertTrue((self.root / remaining.pop("05_Конспекты/Теория/Новый.md")).is_file())
+        self.assertEqual(remaining, original)
+        self.runtime.check()
+
+    @unittest.skipIf(os.name == "nt", "Creating symlinks may require Windows privileges.")
+    def test_nested_note_symlink_is_rejected_and_hidden_directory_is_skipped(self):
+        outside = self.root / "private"
+        outside.mkdir()
+        (outside / "Private.md").write_text("# Private")
+        course = self.root / "05_Конспекты/course"
+        course.mkdir()
+        (course / ".obsidian").symlink_to(outside, target_is_directory=True)
+        self.runtime.build()
+        visible = course / "linked"
+        visible.symlink_to(outside, target_is_directory=True)
+        with self.assertRaises(nu.NuError) as error:
+            self.runtime.build()
+        self.assertEqual(error.exception.code, "unsafe_path")
 
     @unittest.skipIf(os.name == "nt", "Creating symlinks may require Windows privileges.")
     def test_symlinks_cannot_leak_notes_or_redirect_receipts(self):
