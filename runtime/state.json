@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "runtime_version": "3.0-beta",
-  "source_digest": "74d49edd18d74fc30ffa10bb95128b6565011d6ef2dbfd919ca6bdb717532b15",
+  "source_digest": "c2925558d82a9255b868d0170cb2d5466ebcf7884e7f9f3b3b4c7f76ff3d2f44",
   "sources": {
     "config": {
       "path": "runtime/config.json",
@@ -33,7 +33,7 @@
       "modules": [
         {
           "path": "scripts/nu_runtime.py",
-          "sha256": "9d2303b3f5e226a0c3bfba1032c37978a94419a616cf9239f6d40338d84f0de4"
+          "sha256": "dc048673393f361fd5ed864633910020dcae34f341b669fd45e55ab76260dd78"
         },
         {
           "path": "scripts/nu_questions.py",

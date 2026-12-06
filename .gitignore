@@ -7,3 +7,5 @@ venv/
 !.env.example
 runtime/.lock
 .DS_Store
+05_Конспекты/**/.obsidian/
+05_Конспекты/**/.trash/

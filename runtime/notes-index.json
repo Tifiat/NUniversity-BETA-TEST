@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
   "runtime_version": "3.0-beta",
-  "scope": "05_Конспекты/*.md (top level only)",
+  "scope": "05_Конспекты/**/*.md (including root; hidden files/folders and __MACOSX excluded)",
   "notes": []
 }
