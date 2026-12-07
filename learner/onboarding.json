@@ -2,6 +2,7 @@
   "schema_version": 1,
   "stage": "repository",
   "completed_steps": [],
+  "route_preset": null,
   "repository_url": null,
   "access": {
     "read_verified": false,
