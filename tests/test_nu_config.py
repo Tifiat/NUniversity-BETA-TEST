@@ -70,6 +70,24 @@ class ConfigurationTests(unittest.TestCase):
         self.assertEqual(before, {path: (self.root / path).read_bytes() for path in paths})
         self.runtime.check()
 
+    def test_reference_pack_and_activation_do_not_create_learner_notes_or_progress(self):
+        author_note = self.root / "presets/tifiat/notes/Python.md"
+        author_note.parent.mkdir(parents=True)
+        author_note.write_text("# Author material", encoding="utf-8")
+        learner_note = self.root / "05_Конспекты/Python.md"
+        learner_note.parent.mkdir(exist_ok=True)
+        learner_note.write_text("# Learner material", encoding="utf-8")
+        for preset in (None, "tifiat"):
+            with self.subTest(preset=preset):
+                self.put("learner/onboarding.json", {"route_preset": preset})
+                self.runtime.build()
+                index = json.loads((self.root / "runtime/notes-index.json").read_bytes())
+                self.assertEqual([row["path"] for row in index["notes"]], ["05_Конспекты/Python.md"])
+                self.assertEqual(index["notes"][0]["sha256"], nu.digest(learner_note.read_bytes()))
+                self.assertEqual(self.runtime.subjects(), ())
+                self.assertEqual(self.history().events, [])
+                self.assertEqual(json.loads((self.root / nu.AWARDS).read_bytes())["events"], [])
+
     def test_new_subject_after_session_does_not_invalidate_historical_snapshot(self):
         self.config(self.row("История"))
         first = self.queue(self.start("start-one"))
