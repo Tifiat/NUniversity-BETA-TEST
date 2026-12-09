@@ -70,7 +70,17 @@ class DocumentationTests(unittest.TestCase):
         self.assertTrue(roles, "No role entries")
         for role in roles:
             with self.subTest(role=role.name):
-                self.assertLessEqual(base + len(role.read_text(encoding="utf-8")), 8000)
+                role_size = base + len(role.read_text(encoding="utf-8"))
+                self.assertLessEqual(role_size, 8000)
+                if role.name == "teacher.md":
+                    subject_size = len((ROOT / "templates/subject.md").read_text(encoding="utf-8"))
+                    stages = sorted((role.parent / "lesson").glob("*.md"))
+                    self.assertTrue(stages, "Missing teacher stage cards")
+                    links = set(destinations(role.read_text(encoding="utf-8")))
+                    for stage in stages:
+                        with self.subTest(stage=stage.name):
+                            self.assertIn(stage.relative_to(role.parent).as_posix(), links)
+                            self.assertLessEqual(role_size + subject_size + len(stage.read_text(encoding="utf-8")), 8000)
 
 
 if __name__ == "__main__":

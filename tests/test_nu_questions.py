@@ -109,6 +109,55 @@ class QuestionTests(unittest.TestCase):
         self.assertLess(len(nu.canonical(self.runtime.context("Python"))), 24000)
         self.assertEqual(self.context("SQL_и_базы_данных")["counts"]["total"], 0)
 
+    def test_nested_blocker_returns_to_parent_then_already_assigned_task_after_restart(self):
+        task = "[Разбор] дождаться ответа ученика на уже заданный вопрос"
+        parent = "[Вопросы] q-parent: закончить объяснение первого условия"
+        child = "[Вопросы] q-child: отделить строку от группы"
+
+        def checkpoint(identity, next_step, operations):
+            request = self.request(identity, ops=operations)
+            request["payload"]["next"] = next_step
+            self.queue(request)
+            self.assertEqual(self.runtime.process(identity)["status"], "applied")
+            self.runtime = nu.Runtime(self.root)
+            return self.runtime.context("Python")
+
+        context = checkpoint("await-answer", task, [])
+        context = checkpoint("open-parent", parent, [
+            self.add("q-parent", return_to=context["checkpoint"]["next"]),
+            {"op": "focus", "id": "q-parent", "expected_version": 1},
+            self.add("q-later", category="curriculum"),
+            {"op": "defer", "id": "q-later", "expected_version": 1, "resume_when": "A later lesson"},
+        ])
+        context = checkpoint("open-child", child, [
+            self.add("q-child", category="blocking", return_to=context["checkpoint"]["next"]),
+            {"op": "update", "id": "q-parent", "expected_version": 1,
+             "changes": {"dependencies": ["q-child"]}},
+            {"op": "focus", "id": "q-child", "expected_version": 1},
+        ])
+        focus = context["questions"]["focus"]
+        self.assertEqual((focus["id"], focus["return_to"]), ("q-child", parent))
+        self.assertEqual(context["checkpoint"]["next"], child)
+        self.assertEqual(self.question("q-parent")["dependencies"], ["q-child"])
+
+        context = checkpoint("return-to-parent", focus["return_to"], [
+            {"op": "resolve", "id": "q-child", "expected_version": 1,
+             "basis": "learner_confirmed", "source": "The learner answered the child question"},
+            {"op": "focus", "id": "q-parent", "expected_version": 2},
+        ])
+        focus = context["questions"]["focus"]
+        self.assertEqual((focus["id"], focus["return_to"]), ("q-parent", task))
+        self.assertEqual(context["checkpoint"]["next"], parent)
+        self.assertEqual(focus["unsatisfied_dependencies"], [])
+
+        context = checkpoint("return-to-task", focus["return_to"], [
+            {"op": "resolve", "id": "q-parent", "expected_version": 2,
+             "basis": "learner_confirmed", "source": "The learner answered the parent question"},
+        ])
+        self.assertIsNone(context["questions"]["focus"])
+        self.assertEqual(context["checkpoint"]["next"], task)
+        self.assertEqual([row["id"] for row in context["questions"]["deferred"]], ["q-later"])
+
     def test_explanation_closure_reopen_and_recovery_do_not_claim_mastery(self):
         scores = {path: (self.root / path).read_bytes() for path in (nu.AWARDS, nu.CONTROL)}
         return_to = "Resume the original synthetic exercise after this explanation"
