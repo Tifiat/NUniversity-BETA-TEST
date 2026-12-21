@@ -127,7 +127,18 @@ class LearningJourneyTests(unittest.TestCase):
         self.assertEqual(self.runtime.review("2026-03-02", "english")["due_count"], 1)
         self.assertEqual(self.start("start-two")["status"], "applied")
         self.assertEqual(self.history().current_session["tp_v4_award_ids_at_open"], ["assessment-intro"])
-        self.assertEqual(self.runtime.context("english")["checkpoint"]["id"], "lesson-one")
+        # Publishing the next assignment is separate from the start and from showing the map.
+        self.assertEqual(self.runtime.context("english")["day_plan"]["status"], "missing")
+        step = {"subject": "english", "kind": "RET", "goal": "Follow-up", "stop": "Independent answer"}
+        self.put(nu.DAY_PLAN, {"schema_version": 1, "start_request_id": "start-two",
+                               "mode": "normal", "assignments": [step]})
+        self.runtime.process()
+        resumed = nu.Runtime(self.root).context("english")
+        self.assertEqual(resumed["day_plan"], {"status": "matched", "assignments": [step]})
+        self.assertEqual(resumed["checkpoint"]["id"], "lesson-one")
+        self.assertEqual(self.history().questions.records["q-follow-up"]["status"], "open")
+        self.assertEqual(self.read("runtime/progress.json")["display_anchor"], progress["display_anchor"])
+        self.assertEqual(self.runtime.review("2026-03-02", "english")["due_count"], 1)
         self.runtime.check()
 
     def test_due_natural_application_advances_once_and_retry_does_not_duplicate_it(self):

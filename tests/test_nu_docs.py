@@ -7,6 +7,8 @@ from urllib.parse import unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
+LESSON = ROOT / "roles/lesson"
+STAGES = ("explain.md", "questions.md", "check.md", "feedback.md")
 
 
 def static_documents():
@@ -40,16 +42,35 @@ def destinations(text):
     yield from re.findall(r"^ {0,3}\[[^\]\n]+\]:\s*(.+)$", visible, re.MULTILINE)
 
 
+def link_target(destination):
+    target = destination.strip()
+    if target.startswith("<") and ">" in target:
+        return target[1:target.index(">")]
+    return target.split(maxsplit=1)[0] if target else ""
+
+
+def lesson_links(text):
+    """A card must still work when only the four files travel together."""
+    links = set()
+    for destination in destinations(text):
+        target = link_target(destination).partition("#")[0]
+        if target:
+            links.add(unquote(target).removeprefix("./"))
+    return links
+
+
+def concrete_routes(text):
+    # File references at entry also occur as inline code, outside Markdown links.
+    return re.findall(r"\b(?:(?:curriculum|runtime)/subjects|presets)/(?!<id>)[^\s`\])]+",
+                      unquote(text), re.IGNORECASE)
+
+
 class DocumentationTests(unittest.TestCase):
     def test_static_local_markdown_links_resolve(self):
         for document in static_documents():
             self.assertTrue(document.is_file(), str(document.relative_to(ROOT)))
             for destination in destinations(document.read_text(encoding="utf-8")):
-                target = destination.strip()
-                if target.startswith("<") and ">" in target:
-                    target = target[1:target.index(">")]
-                else:
-                    target = target.split(maxsplit=1)[0] if target else ""
+                target = link_target(destination)
                 if not target or any(marker in target for marker in ("<", ">", "{", "}")):
                     continue  # Template placeholders are not concrete targets.
                 url = urlsplit(target)
@@ -62,6 +83,30 @@ class DocumentationTests(unittest.TestCase):
                 with self.subTest(document=str(document.relative_to(ROOT)), link=target):
                     self.assertTrue(resolved.is_relative_to(ROOT), "Link leaves repository")
                     self.assertTrue(resolved.is_file(), "Missing local Markdown target")
+
+    def test_lesson_cards_are_self_contained_and_connected(self):
+        self.assertEqual({p.name for p in LESSON.glob("*.md")}, set(STAGES))
+        for index, name in enumerate(STAGES):
+            with self.subTest(stage=name):
+                links = lesson_links((LESSON / name).read_text(encoding="utf-8"))
+                self.assertEqual(links.difference(STAGES), set(), "Link outside the lesson cards")
+                if index + 1 < len(STAGES):
+                    self.assertIn(STAGES[index + 1], links)
+                if name != "questions.md":
+                    self.assertIn("questions.md", links)
+
+    def test_teacher_entry_has_no_fixed_subject_or_preset(self):
+        entry = (ROOT / "AGENTS.md", ROOT / "roles/teacher.md", ROOT / "templates/subject.md",
+                 ROOT / "docs/TEACHER_PROMPT.md")
+        for path in (*entry, *(ROOT / "core").glob("*.md"), *LESSON.glob("*.md")):
+            with self.subTest(path=path.relative_to(ROOT)):
+                self.assertEqual(concrete_routes(path.read_text(encoding="utf-8")), [])
+
+    def test_isolation_detects_injected_dependencies(self):
+        card = "[next](./check.md#step) [extra](../../docs/LEARNING.md)\n[x]: ../%74eacher.md"
+        self.assertEqual(lesson_links(card).difference(STAGES), {"../../docs/LEARNING.md", "../teacher.md"})
+        entry = "[x](../presets/demo/README.md) `runtime/subjects/example.json` `curriculum/subjects/<id>.md`"
+        self.assertEqual(concrete_routes(entry), ["presets/demo/README.md", "runtime/subjects/example.json"])
 
     def test_static_role_entry_budget(self):
         base = len((ROOT / "AGENTS.md").read_text(encoding="utf-8"))

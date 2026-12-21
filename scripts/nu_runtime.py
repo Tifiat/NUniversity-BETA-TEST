@@ -24,9 +24,10 @@ import unicodedata
 from typing import Any
 
 
-VERSION = "3.0-beta"
+VERSION = "3.1-beta"
 CONFIG = "runtime/config.json"
 SKILLS = "curriculum/skills.json"
+DAY_PLAN = "curriculum/day-plan.json"
 HISTORY = "03_Расписание/Хронология_сессий.jsonl"
 AWARDS = "03_Расписание/События_TP_v4.json"
 CONTROL = "03_Расписание/Контроль_TP_v4.json"
@@ -947,6 +948,59 @@ class Runtime:
         outputs["runtime/notes-index.json"] = document(index)
         return outputs, index
 
+    def day_plan(self, session: dict | None, registry: dict, inbox: dict) -> tuple[dict, dict]:
+        """Only expose assignments for the verified start. A plan never opens a session."""
+        if not session:
+            return {"status": "no_session"}, {}
+        if session["mode"] == "fast":
+            return {"status": "not_required"}, {}
+        source = {"path": DAY_PLAN}
+        try:
+            path = self.files.path(DAY_PLAN)
+            if not path.exists():
+                return {"status": "missing"}, source
+            if not path.is_file():
+                return {"status": "invalid"}, source
+            raw = self.files.read(DAY_PLAN, 128 * 1024)
+            source["sha256"] = digest(raw)
+            plan = parse_json(raw)
+            require_keys(plan, {"schema_version", "start_request_id", "mode", "assignments"})
+            if (type(plan["schema_version"]) is not int or plan["schema_version"] != 1
+                    or not safe_id(plan["start_request_id"]) or plan["mode"] not in ("normal", "short")):
+                return {"status": "invalid"}, source
+            if plan["start_request_id"] != session["id"] or plan["mode"] != session["mode"]:
+                return {"status": "mismatch"}, source
+            rows = plan["assignments"]
+            if not isinstance(rows, list) or not rows or len(rows) > len(registry):
+                return {"status": "invalid"}, source
+            seen = set()
+            for row in rows:
+                require_keys(row, {"subject", "kind", "goal", "stop"})
+                key = row["subject"]
+                if (not subject_id(key) or key in seen or not registry.get(key, {}).get("active")
+                        or row["kind"] not in ("NEW", "RESTORE", "RET")):
+                    return {"status": "invalid"}, source
+                seen.add(key)
+                for field in ("goal", "stop"):
+                    text_field(row[field], field, 500)
+        except (NuError, OSError):
+            return {"status": "invalid"}, source
+
+        # Use the actual receipt, never the replayed result or a filename supplied by the plan.
+        identity = session["id"]
+        try:
+            receipt = self.read_receipt(identity) or {}
+        except (NuError, OSError):
+            return {"status": "unconfirmed"}, source
+        request_hash = session.get("runtime_request_sha256")
+        if (not request_hash or receipt.get("status") != "applied"
+                or receipt.get("event_id") != identity or receipt.get("session_id") != session["session_id"]
+                or type(receipt.get("seq")) is not int or receipt["seq"] != session["seq"]
+                or receipt.get("request_sha256") != request_hash
+                or (identity in inbox and inbox[identity]["sha256"] != request_hash)):
+            return {"status": "unconfirmed"}, source
+        return {"status": "matched", "assignments": rows}, source
+
     def projections(self, topic_overrides: dict[str, list[str]] | None = None) -> dict[str, bytes]:
         history, _, pending_evidence, sources = self.sources()
         learning_outputs = self.learning_projections(history.events)
@@ -1001,6 +1055,9 @@ class Runtime:
             receipt_fingerprints.append({"request_id": path.stem, "sha256": digest(raw)})
         sources["receipts"] = {"path": "runtime/receipts/", "receipt_count": len(receipt_fingerprints),
                                "sha256": digest(canonical(receipt_fingerprints))}
+        day_plan, plan_source = self.day_plan(history.current_session, registry, inbox)
+        if plan_source:
+            sources["day_plan"] = {**plan_source, "status": day_plan["status"]}
         source_digest = digest(canonical(sources))
         pending = [entry for entry in request_states if entry["status"] == "pending"]
         rejected = [entry for entry in request_states if entry["status"] == "rejected"]
@@ -1061,11 +1118,14 @@ class Runtime:
             subject_review = [item for item in review["queue"] if item["subject"] == subject]
             subject_evidence = [item for item in pending_evidence if item.get("subject") == subject
                                 or "/" + subject + "/" in str(item.get("source", ""))]
+            subject_plan = {"status": day_plan["status"]}
+            if "assignments" in day_plan:
+                subject_plan["assignments"] = [row for row in day_plan["assignments"] if row["subject"] == subject]
             context = {
                 "schema_version": 1, "runtime_version": VERSION, "subject": subject,
                 "subject_title": registry[subject]["title"], "subject_active": registry[subject]["active"],
                 "source_digest": source_digest, "history_source": sources["history"],
-                "freshness": freshness, "current_session": session,
+                "freshness": freshness, "current_session": session, "day_plan": subject_plan,
                 "checkpoint": compact_checkpoint,
                 "checkpoint_effective_session_id": (
                     checkpoint.get("corrects_session_id", checkpoint.get(
@@ -1101,6 +1161,7 @@ class Runtime:
         outputs["runtime/state.json"] = document({
             "schema_version": 1, "runtime_version": VERSION, "source_digest": source_digest,
             "sources": sources, "freshness": freshness, "current_session": session,
+            "day_plan": day_plan,
             "subjects": subjects, "pending_requests": pending[-50:],
             "pending_requests_meta": self.summary_meta(pending, 50),
             "rejected_requests": rejected[-50:],

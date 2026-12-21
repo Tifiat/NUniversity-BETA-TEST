@@ -7,6 +7,7 @@
 - Оценка, закрепление и карта: `../docs/ASSESSMENT.md`.
 - `config.json` — первичный реестр предметов, изначально пустой.
 - `inbox/` — первичные неизменяемые запросы. `receipts/` — результаты обработки.
+- В normal/short куратор пишет `../curriculum/day-plan.json`. Исполнитель сверяет его с текущим стартом и receipt. В `day_plan` у куратора видны все подтверждённые назначения, у преподавателя только своё. Правила и статусы — [OPERATIONS.md](../docs/OPERATIONS.md#план-для-normal-и-short).
 - `state.json`, `subjects/`, `questions/`, `question-index/`, `review.json`, `progress.json`, индексы конспектов — производные данные, вручную не редактировать.
 
 `python3 scripts/nu_runtime.py build` восстанавливает проекции; `check` проверяет их свежесть. Файл checkpoint для преподавателя — `runtime/subjects/<subject_id>.json`. Подробную историю не загружать без адресной причины.
